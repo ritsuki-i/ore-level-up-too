@@ -25,7 +25,7 @@ export default function EditHabitPage() {
 
     // フォーム値
     const [title, setTitle] = useState("");
-    const [goal, setGoal] = useState("");
+    const [intervalDays, setIntervalDays] = useState<number | ''>(1);
     const [categoryId, setCategoryId] = useState<HabitCategoryId | "">("");
     const selected = useMemo(() => CATEGORIES.find(c => c.id === categoryId), [categoryId]);
 
@@ -41,7 +41,6 @@ export default function EditHabitPage() {
                 return;
             }
             setTitle(h.title ?? "");
-            setGoal(h.goal ?? "");
             // 旧データでも編集できるようフォールバック
             setCategoryId((h.categoryId as HabitCategoryId) ?? inferCategoryIdFromStatFallback(h));
             setLoadingDoc(false);
@@ -58,10 +57,10 @@ export default function EditHabitPage() {
         try {
             await updateHabit(user.uid, habitId, {
                 title: title.trim(),
-                goal: goal.trim() || undefined,
                 categoryId: selected.id,
                 categoryLabel: selected.label,
                 stat: selected.stat,
+                intervalDays: intervalDays === '' ? 1 : intervalDays,
             });
             // ついでに一覧をリフレッシュしてから戻る
             await refetchHabits(user.uid);
@@ -82,8 +81,18 @@ export default function EditHabitPage() {
                 </div>
 
                 <div className="grid gap-2">
-                    <Label htmlFor="goal">目標（任意）</Label>
-                    <Input id="goal" value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="例：毎日 / 週3回" />
+                    <Label htmlFor="intervalDays">頻度</Label>
+                    <div className="flex items-center gap-2">
+                        <Input
+                            id="intervalDays"
+                            type="number"
+                            min={1}
+                            value={intervalDays}
+                            onChange={(e) => setIntervalDays(e.target.value === '' ? '' : Math.max(1, Number(e.target.value)))}
+                            className="w-24"
+                        />
+                        <span className="text-sm opacity-70">日に一回（1なら毎日）</span>
+                    </div>
                 </div>
 
                 <div className="grid gap-2">

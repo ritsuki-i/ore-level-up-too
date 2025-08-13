@@ -88,7 +88,7 @@ export default function HabitsPage() {
                   <div className="min-w-0">
                     <CardTitle className="text-base truncate">{h.title}</CardTitle>
                     <div className="text-xs opacity-75">
-                      {h.categoryLabel ?? h.category ?? "-"}
+                      {h.categoryLabel ?? h.category ?? "-"}・{(h.intervalDays ?? 1) > 1 ? `${h.intervalDays}日ごと` : `毎日`}
                     </div>
                   </div>
                   {isDoneToday(h) && (
@@ -115,12 +115,10 @@ export default function HabitsPage() {
                   <span className="opacity-70">カテゴリ</span>
                   <span>{h.categoryLabel ?? h.category ?? "-"}</span>
                 </div>
-                {h.goal && (
-                  <div className="flex justify-between">
-                    <span className="opacity-70">目標</span>
-                    <span className="text-right">{h.goal}</span>
-                  </div>
-                )}
+                <div className="flex justify-between">
+                  <span className="opacity-70">頻度</span>
+                  <span>{(h.intervalDays ?? 1) > 1 ? `${h.intervalDays}日ごと` : `毎日`}</span>
+                </div>
                 <div className="flex justify-between">
                   <span className="opacity-70">ストリーク</span>
                   <span>連続 {h.streakCurrent}（最長 {h.streakLongest}）</span>

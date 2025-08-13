@@ -22,6 +22,9 @@ export default function HeaderBar() {
                     <span className="text-sm font-semibold">
                         {profile?.crystals ?? 0}
                     </span>
+                    <span className="text-xs opacity-70 ml-2">
+                        🔥{profile?.dailyBonusStreakCurrent ?? 0}
+                    </span>
                 </div>
             </div>
 

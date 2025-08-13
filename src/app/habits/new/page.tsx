@@ -15,8 +15,8 @@ export default function NewHabitPage() {
   const { user } = useAuth();
 
   const [title, setTitle] = useState("");
-  const [goal, setGoal] = useState("毎日"); // 例
   const [categoryId, setCategoryId] = useState<HabitCategoryId | "">("");
+  const [intervalDays, setIntervalDays] = useState<number | ''>(1);
 
   const selected = CATEGORIES.find(c => c.id === categoryId);
 
@@ -28,10 +28,10 @@ export default function NewHabitPage() {
     // 内部保存用：カテゴリと、それに対応するステータスコードの両方を保存
     await createHabit(user.uid, {
       title,
-      goal,
       categoryId,         // "study" | "workout" …
       categoryLabel: selected.label,
       stat: selected.stat, // "INT" | "STR" | …
+      intervalDays: intervalDays === '' ? 1 : intervalDays,
     });
 
     router.push("/habits");
@@ -44,17 +44,27 @@ export default function NewHabitPage() {
       <form className="space-y-4" onSubmit={onSubmit}>
         <div className="grid gap-2">
           <Label htmlFor="title">クエスト名</Label>
-          <Input id="title" value={title} onChange={(e)=>setTitle(e.target.value)} placeholder="例：英単語を30分学習" />
+          <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="例：英単語を30分学習" />
         </div>
 
         <div className="grid gap-2">
-          <Label htmlFor="goal">目標（任意）</Label>
-          <Input id="goal" value={goal} onChange={(e)=>setGoal(e.target.value)} placeholder="例：毎日 / 週3回 など" />
+          <Label htmlFor="intervalDays">頻度</Label>
+          <div className="flex items-center gap-2">
+            <Input
+              id="intervalDays"
+              type="number"
+              min={1}
+              value={intervalDays}
+              onChange={(e) => setIntervalDays(e.target.value === '' ? '' : Math.max(1, Number(e.target.value)))}
+              className="w-24"
+            />
+            <span className="text-sm opacity-70">日に一回（1なら毎日）</span>
+          </div>
         </div>
 
         <div className="grid gap-2">
           <Label>カテゴリ</Label>
-          <Select value={categoryId} onValueChange={(v)=>setCategoryId(v as HabitCategoryId)}>
+          <Select value={categoryId} onValueChange={(v) => setCategoryId(v as HabitCategoryId)}>
             <SelectTrigger>
               <SelectValue placeholder="カテゴリを選択（勉強・運動・瞑想…）" />
             </SelectTrigger>

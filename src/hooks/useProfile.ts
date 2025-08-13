@@ -9,6 +9,7 @@ export interface Profile {
   xp?: number;
   level?: number;
   crystals?: number;
+  dailyBonusStreakCurrent?: number;
 }
 
 export function useProfile() {

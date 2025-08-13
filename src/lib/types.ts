@@ -18,20 +18,12 @@ export type HabitCategoryId =
 export interface Habit {
   id: string;
   title: string;
-  goal?: string;
-
-  /** 新仕様：UIのカテゴリ選択 */
   categoryId: HabitCategoryId;       // 例: "study"
   categoryLabel: string;             // 例: "勉強 / 学習"
-
-  /** 新仕様：ロジック用の紐付けステータス */
   stat: StatCode;                    // 例: "INT"
-
-  /** 旧仕様（後方互換のため任意）: 直接ステータスを持っていた */
   category?: StatCode;
-
   icon?: string;
-
+  intervalDays?: number
   streakCurrent: number;
   streakLongest: number;
   lastActionDate?: string; // YYYY-MM-DD (JST)
@@ -53,4 +45,8 @@ export interface UserProfile {
   mana: number;
   crystals?: number; // ← 追加
   inventory?: Record<string, number>; // ガチャで引いたアイテムの所持数
+
+  dailyBonusLastClaimDate?: string; // YYYY-MM-DD
+  dailyBonusStreakCurrent?: number;
+  dailyBonusStreakLongest?: number;
 }

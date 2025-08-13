@@ -15,16 +15,16 @@ export type LegacyComplete =
 export type CompleteResult =
   | { status: "already" }
   | {
-      status: "ok";
-      xpGained: number;
-      newXp: number;
-      level: number;
-      streak: number;
-      // ↓ 追加（任意だが便利）
-      leveledUp?: boolean;
-      crystalsDelta?: number;
-      crystals?: number;
-    };
+    status: "ok";
+    xpGained: number;
+    newXp: number;
+    level: number;
+    streak: number;
+    // ↓ 追加（任意だが便利）
+    leveledUp?: boolean;
+    crystalsDelta?: number;
+    crystals?: number;
+  };
 
 export function normalizeComplete(res: LegacyComplete): CompleteResult {
   if ("already" in res) return { status: "already" };
@@ -34,11 +34,11 @@ export function normalizeComplete(res: LegacyComplete): CompleteResult {
 /** 新規クエスト作成の入力 */
 export type NewHabitInput = {
   title: string;
-  goal?: string;
   categoryId: HabitCategoryId; // 例: "study"
   categoryLabel: string;       // 例: "勉強 / 学習"
   stat: StatCode;              // 例: "INT"
   icon?: string;
+  intervalDays?: number;
 };
 
 /* ----------------- 共通ヘルパ ----------------- */
@@ -92,7 +92,7 @@ export async function ensureUser(uid: string) {
       stats: { str: 0, agi: 0, int: 0, wis: 0, cha: 0, cre: 0 },
       gold: 0,
       mana: 0,
-      crystals: 0,  
+      crystals: 0,
     };
     await setDoc(ref, init);
     return init;
@@ -123,12 +123,12 @@ export async function fetchHabits(uid: string): Promise<Habit[]> {
     const h: Habit = {
       id: d.id,
       title: data.title,
-      goal: data.goal,
       categoryId,
       categoryLabel,
       stat,
       category: data.category, // 旧フィールド（任意）
       icon: data.icon,
+      intervalDays: data.intervalDays && data.intervalDays > 0 ? Math.floor(data.intervalDays) : 1,
       streakCurrent: data.streakCurrent ?? 0,
       streakLongest: data.streakLongest ?? 0,
       lastActionDate: data.lastActionDate,
@@ -140,21 +140,22 @@ export async function fetchHabits(uid: string): Promise<Habit[]> {
 
 export async function createHabit(uid: string, input: NewHabitInput) {
   const ref = doc(collection(db, "users", uid, "habits"));
+  console.log(input.intervalDays);
   const raw = {
     title: input.title,
-    goal: input.goal,
     categoryId: input.categoryId,
     categoryLabel: input.categoryLabel,
     stat: input.stat,
     // 後方互換：旧フィールドにも入れておく（任意）
     category: input.stat,
     icon: input.icon,
+    intervalDays: input.intervalDays && input.intervalDays > 0 ? Math.floor(input.intervalDays) : 1,
     streakCurrent: 0,
     streakLongest: 0,
     lastActionDate: undefined,
     history: {},
   };
-  
+
   const payload = omitUndefined(raw); // ★ undefined を削除
   await setDoc(ref, payload);
   return { id: ref.id };
@@ -198,6 +199,32 @@ export async function completeHabit(
     } else if (diffDays > 1) {
       s = decayStreak(s);
       s = Math.max(1, s); // 再開日を1以上に
+    }
+  }
+  const every = habit.intervalDays && habit.intervalDays > 0 ? habit.intervalDays : 1;
+
+  if (!last) {
+    s = 1; // 初回
+  } else {
+    const diff = Math.round((+new Date(date + "T00:00:00") - +new Date(last + "T00:00:00")) / 86400000);
+    if (diff === 0 && habit.history?.[date]?.done) {
+      return { status: "already" };
+    }
+    if (every <= 1) {
+      // 毎日ルール
+      if (diff === 1) s = s + 1;
+      else if (diff > 1) s = decayStreak(s);
+    } else {
+      // N日ごと：締切超過しなければ継続とみなす
+      if (diff >= 1 && diff < every) {
+        s = s + 1;
+      } else if (diff >= every) {
+        s = decayStreak(s);
+        s = Math.max(1, s);
+      } else {
+        // diff === 0（同日初回）
+        s = Math.max(1, s);
+      }
     }
   }
 
@@ -263,11 +290,11 @@ export async function completeHabit(
 }
 export type UpdateHabitInput = {
   title?: string;
-  goal?: string; // 未指定なら変更しない / 空なら削除したい場合は null を使わず省略推奨
   categoryId?: HabitCategoryId;
   categoryLabel?: string;
   stat?: StatCode;
   icon?: string;
+  intervalDays?: number;
 };
 
 export async function updateHabit(uid: string, habitId: string, input: UpdateHabitInput) {
@@ -276,12 +303,12 @@ export async function updateHabit(uid: string, habitId: string, input: UpdateHab
   // undefined を除去してから merge 更新
   const payload = omitUndefined({
     title: input.title,
-    goal: input.goal,
     categoryId: input.categoryId,
     categoryLabel: input.categoryLabel,
     stat: input.stat,
     category: input.stat, // 旧フィールドも同期
     icon: input.icon,
+    intervalDays: input.intervalDays && input.intervalDays > 0 ? Math.floor(input.intervalDays) : undefined,
   });
 
   await updateDoc(habitRef, payload);
