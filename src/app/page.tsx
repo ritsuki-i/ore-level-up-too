@@ -11,6 +11,7 @@ import { Progress } from "@/components/ui/progress";
 import StatInfoButton from "@/components/StatInfoButton";
 import { canClaimDailyBonus, claimDailyBonus } from "@/lib/bonus";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { isConsideredDoneForBonus } from "@/lib/habits";
 import clsx from "clsx";
 
 const STAT_TABLE: { label: string; key: keyof UserProfile["stats"] }[] = [
@@ -22,8 +23,28 @@ const STAT_TABLE: { label: string; key: keyof UserProfile["stats"] }[] = [
   { label: "CRE", key: "cre" },
 ];
 
+const STAT_STYLES: Record<
+  "STR" | "AGI" | "INT" | "WIS" | "CHA" | "CRE",
+  { badge: string; softBg: string; border: string; progress: string; accentText: string; image: string }
+> = {
+  STR: { badge: "bg-red-600/80 text-white", softBg: "bg-red-500/15", border: "border-red-500/30", progress: "bg-red-500", accentText: "text-red-300", image: "/images/str_task.png" },
+  AGI: { badge: "bg-emerald-600/80 text-white", softBg: "bg-emerald-500/15", border: "border-emerald-500/30", progress: "bg-emerald-500", accentText: "text-emerald-300", image: "/images/agi_task.png" },
+  INT: { badge: "bg-sky-600/80 text-white", softBg: "bg-sky-500/15", border: "border-sky-500/30", progress: "bg-sky-500", accentText: "text-sky-300", image: "/images/int_task.png" },
+  WIS: { badge: "bg-violet-600/80 text-white", softBg: "bg-violet-500/15", border: "border-violet-500/30", progress: "bg-violet-500", accentText: "text-violet-300", image: "/images/wis_task.png" },
+  CHA: { badge: "bg-amber-600/90 text-black", softBg: "bg-amber-400/15", border: "border-amber-400/30", progress: "bg-amber-400", accentText: "text-amber-300", image: "/images/cha_task.png" },
+  CRE: { badge: "bg-pink-600/80 text-white", softBg: "bg-pink-500/15", border: "border-pink-500/30", progress: "bg-pink-500", accentText: "text-pink-300", image: "/images/cre_task.png" },
+};
+
+// Habit からステータスコード（"STR" 等）を推定
+function habitStatCode(h: Habit): "STR" | "AGI" | "INT" | "WIS" | "CHA" | "CRE" {
+  // 新仕様: h.stat が "INT" 等。なければ旧仕様 h.category を利用
+  const raw = (h.stat ?? h.category ?? "INT").toString().toUpperCase();
+  const cand = ["STR", "AGI", "INT", "WIS", "CHA", "CRE"] as const;
+  return (cand.includes(raw as any) ? raw : "INT") as any;
+}
+
 export default function HomePage() {
-  const { user, loading: authLoading } = useAuth();           // ← リネーム
+  const { user, loading: authLoading } = useAuth();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [habits, setHabits] = useState<Habit[]>([]);
   const [claimable, setClaimable] = useState(false);
@@ -46,11 +67,10 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!user) return;
-    (async () => {
-      const ok = await canClaimDailyBonus(user.uid);
-      setClaimable(ok && (profile?.dailyBonusLastClaimDate !== todayKey));
-    })();
-  }, [user, profile?.dailyBonusLastClaimDate, todayKey]);
+    const allOk = habits.every(h => isConsideredDoneForBonus(h, todayKey));
+    const alreadyClaimed = profile?.dailyBonusLastClaimDate === todayKey;
+    setClaimable(allOk && !alreadyClaimed);
+  }, [user, habits, profile?.dailyBonusLastClaimDate, todayKey]);
 
   if (authLoading) return <div>読み込み中...</div>;
   if (!user) return <div>ログインしてください</div>;
@@ -67,55 +87,66 @@ export default function HomePage() {
 
       await claimDailyBonus(user.uid);
 
-      // 最新プロフィール取得
       const p = await fetchUser(user.uid);
       setProfile(p);
 
-      // レベルアップ判定
       if (p.level > oldLevel) {
-        setShowLevelUp(true);
+        playLevelUpAnimation(p.level);
       }
 
-      // 再度クレーム可能か判定
       const ok = await canClaimDailyBonus(user.uid);
       setClaimable(ok && (p.dailyBonusLastClaimDate !== todayKey));
-
     } finally {
       setClaimLoading(false);
     }
   }
 
+
+  function playLevelUpAnimation(level: number) {
+    setNewLevel(level);
+    setShowLevelUp(true);
+    setXpGlow(true);
+    // 自動クローズ
+    window.setTimeout(() => setShowLevelUp(false), 3000);
+    window.setTimeout(() => setXpGlow(false), 4000);
+  }
+
   async function handleComplete(habitId: string) {
     if (!user) return;
+
+    const oldLevel = profile?.level ?? 1;
+
     const res = await completeHabit(user.uid, habitId);
-    if (res.status === "ok") {
-      // レベルアップ検知
-      if (res.level > (profile?.level ?? 1)) {
-        setNewLevel(res.level);
-        setShowLevelUp(true);
-        setXpGlow(true);
-        setTimeout(() => setShowLevelUp(false), 3000); // 3秒後ポップアップ非表示
-        setTimeout(() => setXpGlow(false), 4000); // 光は少し長め
-      }
+    if (res.status === "already") return;
 
-      setProfile(prev =>
-        prev ? { ...prev, xp: res.newXp, level: res.level } : prev
-      );
+    // 最新プロフで UI を確実に更新
+    const updatedProfile = await fetchUser(user.uid);
+    setProfile(updatedProfile);
 
-      const updated = await fetchHabits(user.uid);
-      setHabits(updated);
+    // 習慣一覧も再取得
+    const updatedHabits = await fetchHabits(user.uid);
+    setHabits(updatedHabits);
+    const allOkNow = updatedHabits.every(h => isConsideredDoneForBonus(h, todayKey));
+    console.log(todayKey)
+    console.log((await fetchUser(user.uid)).dailyBonusLastClaimDate)
+    const alreadyClaimed = (await fetchUser(user.uid)).dailyBonusLastClaimDate === todayKey;
+    setClaimable(allOkNow && !alreadyClaimed);
+
+
+    if (updatedProfile.level > oldLevel) {
+      playLevelUpAnimation(updatedProfile.level);
     }
   }
 
   return (
     <div className="space-y-6">
       {showLevelUp && (
-        <Dialog open={showLevelUp}>
-          <DialogContent className="text-center animate-fadeIn">
+        <Dialog open={showLevelUp} onOpenChange={setShowLevelUp}>
+          <DialogContent className="text-center">
             <DialogHeader>
               <DialogTitle className="text-2xl">🎉 レベルアップ！</DialogTitle>
             </DialogHeader>
-            <p className="text-lg mt-2">Lv {newLevel} に到達しました！</p>
+            <p className="text-lg mt-2">Lv {newLevel ?? (profile?.level ?? 1)} に到達しました！</p>
           </DialogContent>
         </Dialog>
       )}
@@ -133,14 +164,25 @@ export default function HomePage() {
             className={clsx(xpGlow && "shadow-[0_0_10px_#facc15] animate-pulse")}
           />
           <div className="grid grid-cols-6 gap-2 text-center text-xs">
-            {STAT_TABLE.map(({ label, key }) => (
-              <div key={label} className="p-2 rounded border">
-                <div className="font-semibold">{label}</div>
-                <div className="opacity-80">
-                  {profile?.stats?.[key] ?? 0}
+            {STAT_TABLE.map(({ label, key }) => {
+              const style = STAT_STYLES[label as keyof typeof STAT_STYLES];
+              const val = Number(profile?.stats?.[key] ?? 0);
+              const percent = Math.max(0, Math.min(100, (val / 100) * 100));
+              return (
+                <div
+                  key={label}
+                  className={clsx("pt-2 rounded border", style.border, style.softBg)}
+                >
+                  <div className={clsx("inline-block px-2 py-0.5 rounded font-semibold", style.badge)}>
+                    {label}
+                  </div>
+                  <div className={clsx("mt-1 text-sm", style.accentText)}>{val}</div>
+                  <div className="mt-1 w-full h-2 bg-neutral-800 rounded overflow-hidden">
+                    <div className={clsx("h-2", style.progress)} style={{ width: `${percent}%` }} />
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
           <div className="w-full flex justify-end items-center">
             <StatInfoButton />
@@ -153,43 +195,62 @@ export default function HomePage() {
         <div className="grid gap-3">
           {habits.map(h => {
             const doneToday = !!h.history?.[todayKey]?.done;
+            const statCode = habitStatCode(h);
+            const style = STAT_STYLES[statCode];
+
             return (
-              <Card key={h.id}>
-                <CardHeader className="flex-row items-center justify-between">
-                  <CardTitle className="text-base">{h.title}</CardTitle>
-                  <div className="text-xs opacity-75">{h.categoryLabel ?? h.category ?? "-"}・{(h.intervalDays ?? 1) > 1 ? `${h.intervalDays}日ごと` : `毎日`}</div>
-                </CardHeader>
-                <CardContent className="flex items-center justify-between">
-                  <div className="text-sm">連続 {h.streakCurrent} 日（最長 {h.streakLongest}）</div>
-                  <Button
-                    onClick={async () => {
-                      if (!user) return;
+              <Card key={h.id} className="relative overflow-hidden">
+                {/* 背景画像 */}
+                <div
+                  aria-hidden
+                  className="absolute inset-0 bg-center bg-cover"
+                  style={{ backgroundImage: `url(${style.image})` }}
+                />
+                {/* 白い薄膜フィルター（文字の可読性を確保） */}
+                <div className="absolute inset-0 bg-black/40" />
+                {/* 本体（相対位置で上に載せる） */}
+                <div className="relative">
+                  <CardHeader className={clsx("flex-row items-center justify-between border-l-4", style.border)}>
+                    <div className="min-w-0 bg-black/60 rounded-lg p-1">
+                      <CardTitle className="text-base truncate">{h.title}</CardTitle>
+                      <div className="text-xs opacity-80">
+                        <span className={clsx("mr-2 inline-block px-2 py-0.5 rounded", style.badge)}>{statCode}</span>
+                        <span>{h.categoryLabel ?? h.category ?? "-"}</span>
+                        <span className="ml-1">・{(h.intervalDays ?? 1) > 1 ? `${h.intervalDays}日ごと` : `毎日`}</span>
+                      </div>
+                    </div>
+                    {doneToday && (
+                      <div className={clsx("text-xs flex items-center gap-1 font-medium", style.accentText)}>
+                        ✓ 達成済み
+                      </div>
+                    )}
+                  </CardHeader>
 
-                      const oldLevel = profile?.level ?? 1;
-                      const res = await completeHabit(user.uid, h.id);
-                      if (res.status === "already") return;
-
-                      // 最新プロフィールを取得して反映
-                      const updatedProfile = await fetchUser(user.uid);
-                      setProfile(updatedProfile);
-
-                      // 習慣リストも更新
-                      const updatedHabits = await fetchHabits(user.uid);
-                      setHabits(updatedHabits);
-
-                      // レベルアップしていたらポップアップ表示
-                      if (updatedProfile.level > oldLevel) {
-                        setShowLevelUp(true); // 事前に useState で定義しておく
-                      }
-                    }}
-                    disabled={doneToday}
-                  >
-                    {doneToday ? "達成済み" : "今日の達成"}
-                  </Button>
-                </CardContent>
+                  <CardContent className="flex items-center justify-between">
+                    <div className="text-sm bg-black/60 rounded-lg p-1">
+                      連続 {h.streakCurrent} 日（最長 {h.streakLongest}）
+                      {!doneToday && (
+                        <>
+                          {h.intervalDays === 0 && (
+                            <span className="ml-2 text-green-500 font-semibold">本日中</span>
+                          )}
+                          {typeof h.intervalDays === "number" && h.intervalDays > 0 && (
+                            <span className="ml-2 text-red-500 font-semibold">
+                              残り {h.intervalDays} 日
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </div>
+                    <Button onClick={() => handleComplete(h.id)} disabled={doneToday}>
+                      {doneToday ? "達成済み" : "今日の達成"}
+                    </Button>
+                  </CardContent>
+                </div>
               </Card>
             );
           })}
+
           {habits.length === 0 && <div className="text-sm opacity-70">まだクエストがありません</div>}
         </div>
       </section>
@@ -206,7 +267,7 @@ export default function HomePage() {
           aria-label="デイリーボーナスを受け取る"
           title="デイリーボーナスを受け取る"
         >
-          デイリーボーナス受取
+          {(!claimable || claimLoading) ? "受け取り済" : "デイリーボーナス受取"}
         </Button>
         {!claimable && (
           <div className="text-xs opacity-70 mt-1">

@@ -1,7 +1,6 @@
 "use client";
 
 import { useAuth } from "@/hooks/useAuth";
-import { signOut } from "@/lib/auth";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -33,16 +32,15 @@ export default function HeaderProfile() {
           <Link href="/profile">プロフィールを開く</Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onClick={async () => {
-            await signOut();
-            window.location.href = "/auth/login";
-          }}
-          className="text-red-600"
-        >
-          ログアウト
+        <DropdownMenuItem asChild>
+          <Link href="/settings">設定</Link>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link href="/help">ヘルプ / サポート</Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
+
     </DropdownMenu>
   );
 }

@@ -21,7 +21,10 @@ export default function StatInfoButton() {
         </DialogHeader>
         <div className="grid grid-cols-1 gap-3 text-sm">
           {Object.entries(STAT_INFO).map(([key, v]) => (
-            <div key={key} className="rounded-md border p-3">
+            <div
+              key={key}
+              className={`rounded-md border p-3 ${v.color}`}
+            >
               <div className="font-medium">
                 {key}（{v.jp}）
               </div>

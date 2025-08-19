@@ -1,11 +1,11 @@
 // ステータス説明（ホームの情報ダイアログで表示）
-export const STAT_INFO: Record<"STR"|"AGI"|"INT"|"WIS"|"CHA"|"CRE", { jp: string; desc: string }> = {
-  STR: { jp: "筋力", desc: "運動・筋トレで上昇。体力やパワー系の行動を象徴。" },
-  AGI: { jp: "敏捷", desc: "短時間の集中運動や機敏さ。反応速度やフットワーク。" },
-  INT: { jp: "知力", desc: "勉強・研究・読書で上昇。理解力・学習の指標。" },
-  WIS: { jp: "精神力", desc: "瞑想・メンタルケアで上昇。落ち着き・自己制御。" },
-  CHA: { jp: "魅力", desc: "発表・対人スキルで上昇。コミュ力・プレゼンス。" },
-  CRE: { jp: "創造力", desc: "制作・芸術活動で上昇。発想力・表現力。"},
+export const STAT_INFO: Record<"STR"|"AGI"|"INT"|"WIS"|"CHA"|"CRE", { jp: string; desc: string; color: string }> = {
+  STR: { jp: "筋力", desc: "運動・筋トレで上昇。体力やパワー系の行動を象徴。", color: "bg-red-100 text-red-600", },
+  AGI: { jp: "敏捷", desc: "短時間の集中運動や機敏さ。反応速度やフットワーク。", color: "bg-emerald-100 text-emerald-600", },
+  INT: { jp: "知力", desc: "勉強・研究・読書で上昇。理解力・学習の指標。", color: "bg-sky-100 text-sky-600", },
+  WIS: { jp: "精神力", desc: "瞑想・メンタルケアで上昇。落ち着き・自己制御。", color: "bg-violet-100 text-violet-600", },
+  CHA: { jp: "魅力", desc: "発表・対人スキルで上昇。コミュ力・プレゼンス。", color: "bg-amber-100 text-amber-600", },
+  CRE: { jp: "創造力", desc: "制作・芸術活動で上昇。発想力・表現力。", color: "bg-pink-100 text-pink-600",},
 };
 
 // ユーザーが選ぶ「カテゴリ」→ 内部ステータスのマップ

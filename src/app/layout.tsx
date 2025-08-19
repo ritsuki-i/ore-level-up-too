@@ -1,25 +1,22 @@
+// src/app/layout.tsx
 import type { ReactNode } from "react";
 import "./globals.css";
 import HeaderBar from "@/components/HeaderBar";
 import BottomNav from "@/components/BottomNav";
 
 export default function RootLayout({ children }: { children: ReactNode }) {
-
   return (
-    <html lang="ja">
-      <body className="min-h-screen bg-muted text-foreground flex justify-center">
-        {/* スマホ固定枠 */}
+    <html lang="ja" className="dark">
+      <body className="min-h-screen bg-black text-white flex justify-center">
         <div
-          className="w-[var(--app-width)] min-h-screen bg-background shadow-xl flex flex-col md:border-x relative"
+          className="w-[var(--app-width)] min-h-screen bg-neutral-900 shadow-xl flex flex-col md:border-x relative"
           style={{
             paddingTop: "env(safe-area-inset-top)",
             paddingBottom: "env(safe-area-inset-bottom)",
           }}
         >
-          {/* 上段：タイトル左／プロフィールアイコン右 */}
-          <header className="border-b">
+          <header className="border-b border-neutral-700">
             <HeaderBar />
-            {/* 下段：ホーム／クエスト／ガチャ／称号 */}
             <div className="px-2 pb-2">
               <BottomNav />
             </div>
@@ -31,3 +28,4 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     </html>
   );
 }
+
