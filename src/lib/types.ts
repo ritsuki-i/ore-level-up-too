@@ -1,7 +1,12 @@
 // src/lib/types.ts
 
 export interface Stats {
-  str: number; agi: number; int: number; wis: number; cha: number; cre: number;
+  str: number;  // 筋力
+  agi: number;  // 敏捷性
+  int: number;  // 知力
+  wis: number;  // 賢さ
+  cha: number;  // 魅力
+  cre: number;  // 創造力
 }
 
 // src/lib/types.ts
@@ -22,12 +27,11 @@ export interface Habit {
   categoryLabel: string;             // 例: "勉強 / 学習"
   stat: StatCode;                    // 例: "INT"
   category?: StatCode;
-  icon?: string;
   intervalDays?: number
   streakCurrent: number;
   streakLongest: number;
   lastActionDate?: string; // YYYY-MM-DD (JST)
-  history?: Record<string, { done: boolean; count?: number; minutes?: number }>;
+  isDoneToday: boolean;
 }
 
 export interface UserProfile {

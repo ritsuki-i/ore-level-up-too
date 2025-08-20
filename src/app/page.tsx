@@ -27,12 +27,12 @@ const STAT_STYLES: Record<
   "STR" | "AGI" | "INT" | "WIS" | "CHA" | "CRE",
   { badge: string; softBg: string; border: string; progress: string; accentText: string; image: string }
 > = {
-  STR: { badge: "bg-red-600/80 text-white", softBg: "bg-red-500/15", border: "border-red-500/30", progress: "bg-red-500", accentText: "text-red-300", image: "/images/str_task.png" },
-  AGI: { badge: "bg-emerald-600/80 text-white", softBg: "bg-emerald-500/15", border: "border-emerald-500/30", progress: "bg-emerald-500", accentText: "text-emerald-300", image: "/images/agi_task.png" },
-  INT: { badge: "bg-sky-600/80 text-white", softBg: "bg-sky-500/15", border: "border-sky-500/30", progress: "bg-sky-500", accentText: "text-sky-300", image: "/images/int_task.png" },
-  WIS: { badge: "bg-violet-600/80 text-white", softBg: "bg-violet-500/15", border: "border-violet-500/30", progress: "bg-violet-500", accentText: "text-violet-300", image: "/images/wis_task.png" },
-  CHA: { badge: "bg-amber-600/90 text-black", softBg: "bg-amber-400/15", border: "border-amber-400/30", progress: "bg-amber-400", accentText: "text-amber-300", image: "/images/cha_task.png" },
-  CRE: { badge: "bg-pink-600/80 text-white", softBg: "bg-pink-500/15", border: "border-pink-500/30", progress: "bg-pink-500", accentText: "text-pink-300", image: "/images/cre_task.png" },
+  STR: { badge: "bg-red-600/80 text-white", softBg: "bg-red-500/15", border: "border-red-500/30", progress: "bg-red-500", accentText: "text-red-300", image: "str_task.png" },
+  AGI: { badge: "bg-emerald-600/80 text-white", softBg: "bg-emerald-500/15", border: "border-emerald-500/30", progress: "bg-emerald-500", accentText: "text-emerald-300", image: "agi_task.png" },
+  INT: { badge: "bg-sky-600/80 text-white", softBg: "bg-sky-500/15", border: "border-sky-500/30", progress: "bg-sky-500", accentText: "text-sky-300", image: "int_task.png" },
+  WIS: { badge: "bg-violet-600/80 text-white", softBg: "bg-violet-500/15", border: "border-violet-500/30", progress: "bg-violet-500", accentText: "text-violet-300", image: "wis_task.png" },
+  CHA: { badge: "bg-amber-600/90 text-black", softBg: "bg-amber-400/15", border: "border-amber-400/30", progress: "bg-amber-400", accentText: "text-amber-300", image: "cha_task.png" },
+  CRE: { badge: "bg-pink-600/80 text-white", softBg: "bg-pink-500/15", border: "border-pink-500/30", progress: "bg-pink-500", accentText: "text-pink-300", image: "cre_task.png" },
 };
 
 // Habit からステータスコード（"STR" 等）を推定
@@ -49,12 +49,46 @@ export default function HomePage() {
   const [habits, setHabits] = useState<Habit[]>([]);
   const [claimable, setClaimable] = useState(false);
   const [claimLoading, setClaimLoading] = useState(false);
+  const [claimed, setClaimed] = useState(false);
   const [showLevelUp, setShowLevelUp] = useState(false);
   const [newLevel, setNewLevel] = useState<number | null>(null);
   const [xpGlow, setXpGlow] = useState(false);
+  const [imageTheme, setImageTheme] = useState<"fantasy" | "modern">("fantasy");
 
   // 今日キーを一箇所で
   const todayKey = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const toDate = (ymd: string) => new Date(`${ymd}T00:00:00`);
+  const diffDays = (a: Date, b: Date) => Math.floor((+a - +b) / 86400000);
+
+
+  /** 本日基準の“残り日数”を返す
+   *  - 0: 本日中（最終日）
+   *  - 1以上: 期限までの日数
+   *  - 達成済みは +Infinity（＝末尾に回すため）
+   *  - 一度も達成していない: 0（今すぐやるべき）
+   */
+  function remainingDaysFromToday(h: Habit, todayKey: string): number {
+    const n = h.intervalDays ?? 1;
+    const doneToday = !!h.isDoneToday;
+    if (doneToday) return Number.POSITIVE_INFINITY;
+
+    const today = toDate(todayKey);
+    const last = h.lastActionDate;
+    if (!last) return 0;
+
+    const lastD = toDate(last);
+    const since = diffDays(today, lastD);
+    const rem = n - since;
+    return rem <= 0 ? 0 : rem;
+  }
+
+  const sortedHabits = useMemo(() => {
+    return [...habits].sort((a, b) => {
+      const ra = remainingDaysFromToday(a, todayKey);
+      const rb = remainingDaysFromToday(b, todayKey);
+      return ra - rb; // 昇順：残り少ない→多い→達成済み(∞)
+    });
+  }, [habits, todayKey]);
 
   useEffect(() => {
     if (!user) return;
@@ -70,7 +104,16 @@ export default function HomePage() {
     const allOk = habits.every(h => isConsideredDoneForBonus(h, todayKey));
     const alreadyClaimed = profile?.dailyBonusLastClaimDate === todayKey;
     setClaimable(allOk && !alreadyClaimed);
+    setClaimed(alreadyClaimed);
   }, [user, habits, profile?.dailyBonusLastClaimDate, todayKey]);
+
+  useEffect(() => {
+    // SSRと整合させるためクライアントマウント後に取得
+    if (typeof window !== "undefined") {
+      const t = (localStorage.getItem("settings:imageTheme") as any) ?? "fantasy";
+      setImageTheme(t === "modern" ? "modern" : "fantasy");
+    }
+  }, []);
 
   if (authLoading) return <div>読み込み中...</div>;
   if (!user) return <div>ログインしてください</div>;
@@ -96,6 +139,7 @@ export default function HomePage() {
 
       const ok = await canClaimDailyBonus(user.uid);
       setClaimable(ok && (p.dailyBonusLastClaimDate !== todayKey));
+      setClaimed(true);
     } finally {
       setClaimLoading(false);
     }
@@ -193,8 +237,8 @@ export default function HomePage() {
       <section className="space-y-3">
         <h2 className="text-xl font-semibold">今日のクエスト</h2>
         <div className="grid gap-3">
-          {habits.map(h => {
-            const doneToday = !!h.history?.[todayKey]?.done;
+          {sortedHabits.map(h => {
+            const doneToday = !!h.isDoneToday;
             const statCode = habitStatCode(h);
             const style = STAT_STYLES[statCode];
 
@@ -204,7 +248,7 @@ export default function HomePage() {
                 <div
                   aria-hidden
                   className="absolute inset-0 bg-center bg-cover"
-                  style={{ backgroundImage: `url(${style.image})` }}
+                  style={{ backgroundImage: `url(/images/${imageTheme}/${style.image})` }}
                 />
                 {/* 白い薄膜フィルター（文字の可読性を確保） */}
                 <div className="absolute inset-0 bg-black/40" />
@@ -229,18 +273,12 @@ export default function HomePage() {
                   <CardContent className="flex items-center justify-between">
                     <div className="text-sm bg-black/60 rounded-lg p-1">
                       連続 {h.streakCurrent} 日（最長 {h.streakLongest}）
-                      {!doneToday && (
-                        <>
-                          {h.intervalDays === 0 && (
-                            <span className="ml-2 text-green-500 font-semibold">本日中</span>
-                          )}
-                          {typeof h.intervalDays === "number" && h.intervalDays > 0 && (
-                            <span className="ml-2 text-red-500 font-semibold">
-                              残り {h.intervalDays} 日
-                            </span>
-                          )}
-                        </>
-                      )}
+                      {!doneToday && (() => {
+                        const rem = remainingDaysFromToday(h, todayKey);
+                        if (rem === 0) return <span className="ml-2 text-red-500 font-semibold">本日中</span>;
+                        if (Number.isFinite(rem) && rem > 0) return <span className="ml-2 text-green-500 font-semibold">残り {rem} 日</span>;
+                        return null;
+                      })()}
                     </div>
                     <Button onClick={() => handleComplete(h.id)} disabled={doneToday}>
                       {doneToday ? "達成済み" : "今日の達成"}
@@ -263,13 +301,17 @@ export default function HomePage() {
             right: "calc(50% - var(--app-width) / 2 + 32px)",
             bottom: "calc(var(--bottom-nav-height) - 16px)",
           }}
-          disabled={!claimable || claimLoading}
+          disabled={!claimable || claimLoading || claimed}
           aria-label="デイリーボーナスを受け取る"
           title="デイリーボーナスを受け取る"
         >
-          {(!claimable || claimLoading) ? "受け取り済" : "デイリーボーナス受取"}
+          {claimLoading
+            ? "受け取り中..."
+            : claimed
+              ? "受け取り済"
+              : "デイリーボーナス受取"}
         </Button>
-        {!claimable && (
+        {!claimed && (
           <div className="text-xs opacity-70 mt-1">
             ※ デイリーボーナスは「本日やるべき習慣」を全て達成すると受け取れます
           </div>

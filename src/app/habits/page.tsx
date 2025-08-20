@@ -60,7 +60,7 @@ export default function HabitsPage() {
 
   // ローカル日付（YYYY-MM-DD）
   const todayKey = new Date().toLocaleDateString("sv-SE");
-  const isDoneToday = (h: Habit) => !!h.history?.[todayKey]?.done;
+  const isDoneToday = (h: Habit) => !!h.isDoneToday;
 
   async function refresh() {
     if (!user) return;
@@ -152,46 +152,36 @@ export default function HabitsPage() {
         {filteredHabits.map((h) => {
           const stat = (h as any).stat && STAT_UI[(h as any).stat] ? (h as any).stat : "STR";
           const ui = STAT_UI[stat];
-
           return (
             <Dialog key={h.id}>
-              <DialogTrigger asChild>
-                <Card
-                  className={clsx(
-                    "cursor-pointer relative overflow-hidden group border",
-                    ui.border
-                  )}
-                >
-                  {/* 背景イラスト */}
-                  <div
-                    className="absolute inset-0 bg-center bg-cover opacity-80"
-                    style={{ backgroundImage: `url(/images/${String(stat).toLowerCase()}_task.png)` }}
-                  />
-                  {/* 白フィルター（黒基調なので黒/60にしてコントラスト担保） */}
-                  <div className="absolute inset-0 bg-black/60" />
-
-                  <div className="relative z-10">
-                    <CardHeader className="flex-row items-center justify-between">
-                      <div className="min-w-0">
-                        <CardTitle className={clsx("text-base truncate", ui.text)}>
-                          {h.title}
-                        </CardTitle>
-                        <div className="text-xs opacity-75">
-                          {h.categoryLabel ?? h.category ?? "-"}・
-                          {(h.intervalDays ?? 1) > 1 ? `${h.intervalDays}日ごと` : `毎日`}
-                        </div>
-                      </div>
+              <DialogTrigger asChild className="py-0">
+                <Card className={clsx("cursor-pointer border rounded-sm hover:shadow-sm transition-all", ui.border)}>
+                  <CardContent className="p-2 space-y-1 text-xs"> {/* ← 余白を小さく */}
+                    <div className="flex justify-between font-medium truncate">
+                      <span>{h.title}</span>
                       {isDoneToday(h) && (
-                        <div className={clsx("text-xs flex items-center gap-1 shrink-0", ui.text)}>
+                        <span className={clsx("flex items-center gap-1", ui.text)}>
                           <CheckCircle2 className="w-4 h-4" />
-                          達成済み
-                        </div>
+                          済
+                        </span>
                       )}
-                    </CardHeader>
-                    <CardContent className="text-sm">
-                      連続 {h.streakCurrent} 日（最長 {h.streakLongest}）
-                    </CardContent>
-                  </div>
+                    </div>
+
+                    <div className="space-y-0.5">
+                      <div className="flex justify-between">
+                        <span className="opacity-60">カテゴリ</span>
+                        <span>{h.categoryLabel ?? h.category ?? "-"}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="opacity-60">頻度</span>
+                        <span>{(h.intervalDays ?? 1) > 1 ? `${h.intervalDays}日ごと` : `毎日`}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="opacity-60">連続</span>
+                        <span>{h.streakCurrent}（最長 {h.streakLongest}）</span>
+                      </div>
+                    </div>
+                  </CardContent>
                 </Card>
               </DialogTrigger>
 

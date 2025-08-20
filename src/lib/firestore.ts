@@ -41,6 +41,13 @@ export type NewHabitInput = {
   intervalDays?: number;
 };
 
+export type UserSettings = {
+  notificationsEnabled?: boolean;
+  theme?: "light" | "dark" | "system";
+  language?: string;
+  imageTheme?: "fantasy" | "modern";
+};
+
 /* ----------------- 共通ヘルパ ----------------- */
 
 function statToUserStatsKey(stat: StatCode): keyof UserProfile["stats"] {
@@ -127,12 +134,11 @@ export async function fetchHabits(uid: string): Promise<Habit[]> {
       categoryLabel,
       stat,
       category: data.category, // 旧フィールド（任意）
-      icon: data.icon,
       intervalDays: data.intervalDays && data.intervalDays > 0 ? Math.floor(data.intervalDays) : 1,
       streakCurrent: data.streakCurrent ?? 0,
       streakLongest: data.streakLongest ?? 0,
       lastActionDate: data.lastActionDate,
-      history: data.history ?? {},
+      isDoneToday: data.isDoneToday,
     };
     return h;
   });
@@ -140,7 +146,7 @@ export async function fetchHabits(uid: string): Promise<Habit[]> {
 
 export async function createHabit(uid: string, input: NewHabitInput) {
   const ref = doc(collection(db, "users", uid, "habits"));
-  console.log(input.intervalDays);
+  const now = new Date().toISOString(); 
   const raw = {
     title: input.title,
     categoryId: input.categoryId,
@@ -152,11 +158,11 @@ export async function createHabit(uid: string, input: NewHabitInput) {
     intervalDays: input.intervalDays && input.intervalDays > 0 ? Math.floor(input.intervalDays) : 1,
     streakCurrent: 0,
     streakLongest: 0,
-    lastActionDate: undefined,
-    history: {},
+    lastActionDate: now,
+    isDoneToday: false,
   };
 
-  const payload = omitUndefined(raw); // ★ undefined を削除
+  const payload = omitUndefined(raw);
   await setDoc(ref, payload);
   return { id: ref.id };
 }
@@ -177,7 +183,7 @@ export async function completeHabit(
   const habit = habitSnap.data() as Habit;
 
   // 既に当日完了済みなら早期リターン
-  if (habit.history?.[date]?.done) {
+  if (habit.isDoneToday) {
     return { status: "already" };
   }
 
@@ -207,7 +213,7 @@ export async function completeHabit(
     s = 1; // 初回
   } else {
     const diff = Math.round((+new Date(date + "T00:00:00") - +new Date(last + "T00:00:00")) / 86400000);
-    if (diff === 0 && habit.history?.[date]?.done) {
+    if (diff === 0 && habit.isDoneToday) {
       return { status: "already" };
     }
     if (every <= 1) {
@@ -257,7 +263,7 @@ export async function completeHabit(
       streakCurrent: s,
       streakLongest: Math.max(s, habit.streakLongest ?? 0),
       lastActionDate: date,
-      [`history.${date}`]: { done: true },
+      isDoneToday: true,
     }),
     setDoc(
       userRef,
@@ -318,3 +324,26 @@ export async function updateHabit(uid: string, habitId: string, input: UpdateHab
 export async function deleteHabit(uid: string, habitId: string) {
   await deleteDoc(doc(db, "users", uid, "habits", habitId));
 }
+
+export async function getUserSettings(uid: string): Promise<UserSettings> {
+  const ref = doc(db, "users", uid);
+  const snap = await getDoc(ref);
+  const data = snap.exists() ? (snap.data() as any) : {};
+  return (data.settings as UserSettings) ?? {};
+}
+
+export async function updateUserSettings(uid: string, partial: Partial<UserSettings>) {
+  const ref = doc(db, "users", uid);
+  // settings の部分だけマージ
+  await setDoc(ref, { settings: partial }, { merge: true });
+}
+
+/** ユーザーデータ（プロフィール + habitsサブコレクション）を全削除 */
+export async function deleteUserAllData(uid: string) {
+  // habits サブコレクションを全削除
+  const hSnap = await getDocs(collection(db, "users", uid, "habits"));
+  await Promise.all(hSnap.docs.map(d => deleteDoc(d.ref)));
+  // users/{uid} を最後に削除
+  await deleteDoc(doc(db, "users", uid));
+}
+

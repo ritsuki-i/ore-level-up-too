@@ -3,7 +3,7 @@ import { todayKey, daysDiff } from "./date";
 
 /** 今日「完了済み」か（historyベース） */
 export function isDoneToday(h: Habit, date = todayKey()) {
-  return !!h.history?.[date]?.done;
+  return !!h.isDoneToday;
 }
 
 /** 今日その習慣を“やる必要があるか”（締切日か） */
